@@ -235,3 +235,23 @@ write ~2000 individual `processorN/` dirs instead of one collated
 `-fileHandler collated` command-line flag on `decomposePar`/`foamRun`/etc.
 The case controlDict entry is harmless to keep as documentation but cannot
 do this by itself.
+
+## 2026-09-25 — `shockFluid` versus PIMPLE / time integration
+
+- `shockFluid` is a **density-based compressible shock-capturing solver
+  module**, not an alternative name for PIMPLE. It uses central-upwind face
+  fluxes (default `Kurganov`, configurable as `Tadmor`) and solves the
+  conservation equations for density, momentum, and internal energy. The
+  shared OpenFOAM solver framework still provides PIMPLE loop control around
+  module hooks; that iteration framework is distinct from the solver's
+  density-based formulation.
+- It is **mixed/semi-implicit in time**: `correctDensity.C`,
+  `momentumPredictor.C`, and `thermophysicalPredictor.C` assemble `fvm::ddt`
+  terms for density, momentum, and internal energy, while convective terms
+  use explicit `fvc::div` fluxes. The energy equation also uses explicit
+  `fvc::ddt(rho, K)` for kinetic energy. The selected `ddtSchemes` entry
+  determines the specific time scheme/order.
+- `shockFluid::pressureCorrector()` only updates pressure from the EOS,
+  `p = rho/psi`; it does not solve the pressure equation used by
+  pressure-based PIMPLE solvers such as `incompressibleFluid`, whose pressure
+  correction is performed inside `pimple.correct()`.
